@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1a1027">
+  <title>You've got mail</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💌</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="stage" id="stage">
+
+    <!-- Scene 1: the envelope -->
+    <div class="envelope-wrap" id="envelopeWrap">
+      <button class="envelope" id="envelope" type="button" aria-label="Open the envelope">
+        <span class="env-float" id="envFloat">
+          <span class="env-body">
+
+            <!-- address side (seen first) -->
+            <span class="face face-front">
+              <span class="address">
+                <span class="to-label">To</span>
+                <span class="to-name" id="envTo"></span>
+                <span class="from-line" id="envFromLine"><span class="from-label">From:</span> <span id="envFrom"></span></span>
+              </span>
+            </span>
+
+            <!-- flap side (seen after the flip) -->
+            <span class="face face-back" aria-hidden="true">
+              <span class="env-inside"></span>
+              <span class="mini-card"><span class="mini-card-band"></span><span class="mini-card-icon">🎟️</span></span>
+              <span class="pocket-wrap">
+                <span class="pocket pocket-left"></span>
+                <span class="pocket pocket-right"></span>
+                <span class="pocket pocket-bottom"></span>
+              </span>
+              <span class="flap"></span>
+              <span class="seal" id="envSeal"></span>
+            </span>
+
+          </span>
+        </span>
+      </button>
+      <p class="tap-hint" id="tapHint"></p>
+    </div>
+
+    <!-- Scene 2: the scratch card -->
+    <section class="card" id="card" aria-hidden="true">
+      <header class="card-head">
+        <span class="card-kicker" id="cardKicker"></span>
+        <h1 class="card-title" id="cardTitle"></h1>
+      </header>
+
+      <div class="scratch" id="scratch">
+        <div class="prize" id="prize">
+          <p class="prize-title" id="prizeTitle"></p>
+          <img class="prize-img" id="prizeImg" alt="Gift card QR code" hidden>
+          <span class="prize-label" id="prizeLabel"></span>
+          <output class="prize-code" id="prizeCode"></output>
+          <button class="copy" id="copyBtn" type="button">Copy code</button>
+          <p class="prize-note" id="prizeNote"></p>
+        </div>
+        <!-- scratch layers (canvases) are added here by script.js -->
+      </div>
+
+      <footer class="card-foot">
+        <p class="card-hint" id="cardHint" aria-live="polite"></p>
+        <button class="again" id="againBtn" type="button" hidden>↺ Scratch it all again</button>
+      </footer>
+    </section>
+
+  </main>
+
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <script src="config.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
