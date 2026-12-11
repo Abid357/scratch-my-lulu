@@ -1,0 +1,52 @@
+# Publishes the site to Netlify on every push to main.
+# You can also run it by hand: GitHub → Actions → "Deploy to Netlify" → Run workflow.
+#
+# One-time setup: add a repository secret named NETLIFY_AUTH_TOKEN
+# (GitHub repo → Settings → Secrets and variables → Actions → New repository secret).
+# Create the token in Netlify: User settings → Applications → Personal access tokens.
+
+name: Deploy to Netlify
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# If two pushes land close together, only the newest one deploys.
+concurrency:
+  group: netlify-deploy
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      # The scratch-my-lulu site on Netlify. An identifier, not a secret.
+      NETLIFY_SITE_ID: b6961c29-b367-47cf-b17a-b7bfe9568bc5
+    steps:
+      - name: Check the Netlify token is configured
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ]; then
+            echo "::error::The NETLIFY_AUTH_TOKEN repository secret is missing. See the notes at the top of .github/workflows/deploy.yml."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # Everything committed to the repo is published, except repo housekeeping files.
+      - name: Collect the site files
+        run: |
+          mkdir _site
+          git archive HEAD | tar -x -C _site
+          rm -rf _site/.github _site/README.md _site/.nojekyll
+
+      - name: Deploy to Netlify
+        run: npx --yes netlify-cli@27 deploy --prod --no-build --dir _site --message "GitHub ${GITHUB_SHA::7}"
