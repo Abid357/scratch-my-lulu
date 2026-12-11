@@ -37,16 +37,43 @@ jobs:
 
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-
       # Everything committed to the repo is published, except repo housekeeping files.
       - name: Collect the site files
         run: |
           mkdir _site
           git archive HEAD | tar -x -C _site
           rm -rf _site/.github _site/README.md _site/.nojekyll
+          cd _site && zip -qr ../site.zip .
 
+      # Uploads the zip straight to Netlify's API. No npm packages involved, so a
+      # bad day on the npm registry can't break the deploy.
       - name: Deploy to Netlify
-        run: npx --yes netlify-cli@27 deploy --prod --no-build --dir _site --message "GitHub ${GITHUB_SHA::7}"
+        shell: bash
+        run: |
+          api="https://api.netlify.com/api/v1"
+          auth="Authorization: Bearer $NETLIFY_AUTH_TOKEN"
+
+          deploy=$(curl --fail-with-body -sS -X POST -H "$auth" \
+            -H "Content-Type: application/zip" --data-binary @site.zip \
+            "$api/sites/$NETLIFY_SITE_ID/deploys?title=GitHub%20${GITHUB_SHA::7}") || {
+            echo "::error::Netlify refused the upload: $deploy"
+            exit 1
+          }
+          id=$(jq -r .id <<<"$deploy")
+          echo "Uploaded deploy $id, waiting for it to go live..."
+
+          for _ in $(seq 1 30); do
+            state=$(curl --fail-with-body -sS -H "$auth" "$api/deploys/$id" | jq -r .state)
+            echo "state: $state"
+            if [ "$state" = "ready" ]; then
+              echo "Live at $(jq -r '.ssl_url // .url' <<<"$deploy")"
+              exit 0
+            fi
+            if [ "$state" = "error" ]; then
+              echo "::error::Netlify reported an error for deploy $id"
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "::error::Deploy $id did not become ready within a minute"
+          exit 1
