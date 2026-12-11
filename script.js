@@ -64,6 +64,7 @@
   cardHint.textContent = cardCfg.hint || "";
 
   $("prizeTitle").textContent = fin.title || "";
+  $("prizeHeadline").textContent = fin.headline || "";
   $("prizeNote").textContent = fin.note || "";
   if (fin.image) {
     $("prizeImg").src = fin.image;
@@ -331,7 +332,11 @@
     if (celebrate) {
       prize.classList.add("pop");
       buzz([40, 60, 40, 60, 140]);
-      confetti();
+      party(true);
+    } else {
+      // returning visitor: the prize is already showing, but the card is still
+      // inside the envelope — start the party once it is out (see openEnvelope)
+      partyPending = true;
     }
   }
 
@@ -356,48 +361,106 @@
     location.reload();
   });
 
-  function confetti() {
-    if (reduceMotion) return;
+  // The party: runs for as long as the prize is on screen. Party poppers fire
+  // from the two bottom corners in turn while confetti drifts down from the top.
+  // It is drawn on a canvas BEHIND the card, so the code always stays readable.
+  const POP_EVERY = 1500; // ms between poppers — raise for a calmer party
+  let partyOn = false;
+  let partyPending = false;
+
+  function party(bigBurst) {
+    if (reduceMotion || partyOn) return;
+    partyOn = true;
     const c = $("confetti");
     const ctx = c.getContext("2d");
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = innerWidth, h = innerHeight;
-    c.width = w * dpr;
-    c.height = h * dpr;
-    ctx.scale(dpr, dpr);
-    const colors = ["#f6d36b", "#e25c63", "#7ad3bd", "#9f86e8", "#ffffff", "#ff9f6b"];
-    const bits = Array.from({ length: 170 }, () => ({
-      x: w / 2 + (Math.random() - 0.5) * w * 0.3,
-      y: h * 0.5,
-      vx: (Math.random() - 0.5) * 16,
-      vy: -Math.random() * 17 - 4,
-      size: Math.random() * 7 + 5,
-      rot: Math.random() * 6.28,
-      vr: (Math.random() - 0.5) * 0.4,
-      color: colors[(Math.random() * colors.length) | 0],
-    }));
-    const LIFE = 4200;
-    const t0 = performance.now();
+    const colors = ["#f6d36b", "#e25c63", "#7ad3bd", "#9f86e8", "#ffffff", "#ff9f6b", "#ff4f81"];
+    let w = 0, h = 0;
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = innerWidth;
+      h = innerHeight;
+      c.width = w * dpr;
+      c.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    addEventListener("resize", resize);
+
+    const GRAVITY = 0.3; // px per frame², at 60 frames a second
+    const bits = [];
+    const add = (x, y, vx, vy) => {
+      if (bits.length >= 420) return; // keeps slow phones smooth
+      bits.push({
+        x, y, vx, vy,
+        size: Math.random() * 7 + 5,
+        rot: Math.random() * 6.28,
+        vr: (Math.random() - 0.5) * 0.4,
+        color: colors[(Math.random() * colors.length) | 0],
+        round: Math.random() < 0.25,
+      });
+    };
+    // One popper: a cone of confetti shot from (x, y). angle is in radians, -PI/2 = straight up.
+    const pop = (x, y, angle, spread, count, power) => {
+      for (let i = 0; i < count; i++) {
+        const a = angle + (Math.random() - 0.5) * spread;
+        const p = power * (0.4 + Math.random() * 0.6);
+        add(x, y, Math.cos(a) * p, Math.sin(a) * p);
+      }
+    };
+    const UP = -Math.PI / 2;
+    // strong enough to throw confetti about three quarters of the way up the screen
+    const power = () => Math.sqrt(2 * GRAVITY * h * 0.75);
+    const popLeft = (count) => pop(-10, h + 10, UP + 0.42, 0.8, count, power());
+    const popRight = (count) => pop(w + 10, h + 10, UP - 0.42, 0.8, count, power());
+
+    if (bigBurst) {
+      popLeft(90);
+      popRight(90);
+      pop(w / 2, h / 2, UP, Math.PI * 1.6, 110, power() * 0.7); // bursts out from behind the card
+    }
+
+    let leftNext = true;
+    let nextPop = performance.now() + (bigBurst ? POP_EVERY : 300);
+    let last = performance.now();
+
     (function frame(now) {
-      const age = now - t0;
+      const k = Math.min(50, now - last) / 16.67; // 1 = one 60fps frame; capped so a paused tab doesn't jump
+      last = now;
+
+      if (now >= nextPop) {
+        (leftNext ? popLeft : popRight)(55);
+        leftNext = !leftNext;
+        nextPop = now + POP_EVERY;
+      }
+      if (Math.random() < 0.1 * k) add(Math.random() * w, -12, (Math.random() - 0.5) * 1.5, 1 + Math.random() * 2);
+
       ctx.clearRect(0, 0, w, h);
-      if (age > LIFE) return;
-      ctx.globalAlpha = Math.min(1, (LIFE - age) / 1200);
-      bits.forEach((p) => {
-        p.vy += 0.36;
-        p.vx *= 0.99;
-        p.x += p.vx;
-        p.y += p.vy;
-        p.rot += p.vr;
+      for (let i = bits.length - 1; i >= 0; i--) {
+        const p = bits[i];
+        p.vy = Math.min(p.vy + GRAVITY * k, 4.2); // confetti flutters down, it doesn't plummet
+        p.vx *= Math.pow(0.985, k);
+        p.x += (p.vx + Math.sin(p.rot) * 0.6) * k;
+        p.y += p.vy * k;
+        p.rot += p.vr * k;
+        if (p.y > h + 30) {
+          bits.splice(i, 1);
+          continue;
+        }
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
         ctx.fillStyle = p.color;
-        ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        if (p.round) {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size / 2.4, 0, 6.28);
+          ctx.fill();
+        } else {
+          ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        }
         ctx.restore();
-      });
+      }
       requestAnimationFrame(frame);
-    })(t0);
+    })(last);
   }
 
   // ---------------------------------------------------------------
@@ -443,6 +506,7 @@
     stage.classList.add("card-in");
     card.setAttribute("aria-hidden", "false");
     await t(900);
+    if (partyPending) party(false);
     envelopeWrap.hidden = true;
     envelopeWrap.style.display = "none";
   }

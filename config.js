@@ -53,10 +53,11 @@ window.GIFT = {
 
   // ---- 4. The prize ------------------------------------------------
   final: {
-    title: "Phew. Was it good for you too?",
-    label: "Your gift card code",
+    title: "Phew. Was it good for you too?", // small, quiet line at the top
+    headline: "Congratulations on your new home!", // the main line — leave "" to hide
+    label: "Gift card code",
     code: "17001110020241357370446186", // leave "" to show only the image
     image: "", // optional QR code: put e.g. qr.png next to this file and write "qr.png"
-    note: "Enjoy! ❤️",
+    note: "Best retards.",
   },
 };
